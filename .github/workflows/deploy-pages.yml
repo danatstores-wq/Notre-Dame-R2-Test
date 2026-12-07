@@ -35,6 +35,22 @@ jobs:
           html = html.replace("__FIREBASE_API_KEY__", os.environ["FIREBASE_API_KEY"])
           path.write_text(html, encoding="utf-8")
           PY
+      - name: Validate Firebase API key without exposing it
+        env:
+          FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+        run: |
+          set +e
+          HTTP_CODE=$(curl -sS -o /tmp/firebase-key-check.json -w "%{http_code}" \\
+            -X POST "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${FIREBASE_API_KEY}" \\
+            -H "Content-Type: application/json" \\
+            --data '{"identifier":"diagnostic@example.invalid","continueUri":"https://danatstores-wq.github.io/Notre-Dame-R2-Test/"}')
+          echo "Firebase Identity Toolkit diagnostic HTTP status: ${HTTP_CODE}"
+          if [ "${HTTP_CODE}" != "200" ]; then
+            echo "Firebase rejected the configured API key or its API restrictions. Sanitized response:"
+            cat /tmp/firebase-key-check.json
+            exit 1
+          fi
+          echo "Firebase accepted the configured API key for Identity Toolkit."
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website
