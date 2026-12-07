@@ -1,4 +1,4 @@
-name: Deploy isolated R2 test page
+name: Deploy isolated Notre-Dame R2 church preview
 on:
   push:
     branches: [main]
@@ -17,24 +17,49 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out preview repository
         uses: actions/checkout@v4
+
+      - name: Preserve the standalone R2 uploader test page
+        run: |
+          mkdir -p site/r2-test
+          cp index.html site/r2-test/index.html
+
+      - name: Check out the church website migration branch
+        uses: actions/checkout@v4
+        with:
+          repository: danatstores-wq/Notre-Dame-du-Secours
+          ref: migration/cloudflare-r2-media
+          path: church-source
+
+      - name: Assemble the church website preview
+        run: |
+          cp church-source/index.html site/index.html
+          cp church-source/privacy.html church-source/terms.html church-source/delete-account.html site/
+          cp -a church-source/assets church-source/bibles church-source/src site/
+
       - name: Prepare Firebase web configuration
         env:
           FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
         run: |
           if [ -z "$FIREBASE_API_KEY" ]; then
-            echo "Missing VITE_FIREBASE_API_KEY repository secret."
+            echo "Missing VITE_FIREBASE_API_KEY repository secret or variable."
+            exit 1
+          fi
+          if [ "$FIREBASE_API_KEY" = "__FIREBASE_API_KEY__" ]; then
+            echo "Firebase API key is still the placeholder."
             exit 1
           fi
           python - <<'PY'
           import os
           from pathlib import Path
-          path = Path("index.html")
+          path = Path("site/index.html")
           html = path.read_text(encoding="utf-8")
-          html = html.replace("__FIREBASE_API_KEY__", os.environ["FIREBASE_API_KEY"])
-          path.write_text(html, encoding="utf-8")
+          if "__FIREBASE_API_KEY__" not in html:
+              raise SystemExit("Firebase API key placeholder was not found.")
+          path.write_text(html.replace("__FIREBASE_API_KEY__", os.environ["FIREBASE_API_KEY"]), encoding="utf-8")
           PY
+
       - name: Validate Firebase API key without exposing it
         env:
           FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
@@ -42,19 +67,22 @@ jobs:
           HTTP_CODE=$(curl -sS -o /tmp/firebase-key-check.json -w "%{http_code}" -X POST "https://identitytoolkit.googleapis.com/v1/accounts:createAuthUri?key=${FIREBASE_API_KEY}" -H "Content-Type: application/json" --data '{"identifier":"diagnostic@example.invalid","continueUri":"https://notre-dame-du-secours.firebaseapp.com/__/auth/handler"}' || true)
           echo "Firebase Identity Toolkit diagnostic HTTP status: ${HTTP_CODE}"
           if [ "${HTTP_CODE}" != "200" ]; then
-            echo "Firebase response (does not contain the API key):"
+            echo "Firebase rejected the configured API key (key value not printed)."
             cat /tmp/firebase-key-check.json 2>/dev/null || true
             exit 1
           fi
-          echo "Firebase accepted the configured API key for Identity Toolkit."
+          echo "Firebase accepted the configured API key."
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload website
+
+      - name: Upload church preview
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
           name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Deploy website
+
+      - name: Deploy isolated preview
         id: deployment
         uses: actions/deploy-pages@v4
         with:
