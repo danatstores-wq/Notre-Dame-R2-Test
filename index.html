@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.firebaseio.com https://notre-dame-media-api.notredamedusecours5.workers.dev; img-src 'self' data: https://notre-dame-media-api.notredamedusecours5.workers.dev; font-src 'self' data:">
+<title>Notre-Dame R2 Media Test</title>
+<style>
+body{font:16px system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#18352b}h1{font-size:25px}section{border:1px solid #ccd8d1;border-radius:12px;padding:18px;margin:18px 0}input,button{font:inherit;padding:10px;margin:5px 0;max-width:100%}button{background:#174d38;color:white;border:0;border-radius:8px;cursor:pointer}button:disabled{opacity:.5}#status{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f6f4;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>Notre-Dame R2 Media Test</h1>
+<p>This is an isolated test page. It does not modify the live parish website.</p>
+<section>
+<h2>1. Parish priest authentication</h2>
+<p>Sign in with the verified parish-priest account. Only that account is permitted to upload.</p>
+<input id="email" type="email" autocomplete="username" placeholder="Parish priest email">
+<br><input id="password" type="password" autocomplete="current-password" placeholder="Password">
+<br><button id="login">Sign in</button> <button id="logout">Sign out</button>
+</section>
+<section>
+<h2>2. R2 upload test</h2>
+<p>Uploads one tiny generated test image to the R2 bucket.</p>
+<button id="upload" disabled>Upload test image</button>
+</section>
+<section><h2>Result</h2><div id="status">Initializing Firebase…</div></section>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+const firebaseConfig={apiKey:"__FIREBASE_API_KEY__",authDomain:"notre-dame-du-secours.firebaseapp.com",projectId:"notre-dame-du-secours",storageBucket:"notre-dame-du-secours.firebasestorage.app",messagingSenderId:"569659613623",appId:"1:569659613623:web:ddf57fa32f0c05ea568832"};
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const status=document.getElementById("status");
+const upload=document.getElementById("upload");
+const say=(v)=>status.textContent=typeof v==="string"?v:JSON.stringify(v,null,2);
+onAuthStateChanged(auth,user=>{upload.disabled=!user;say(user?{signedIn:true,email:user.email,emailVerified:user.emailVerified,uid:user.uid,uploadEnabled:true}:{signedIn:false,message:"Sign in as the verified parish priest."});});
+document.getElementById("login").onclick=async()=>{try{await signInWithEmailAndPassword(auth,document.getElementById("email").value,document.getElementById("password").value);}catch(e){say({error:e.code||e.message});}};
+document.getElementById("logout").onclick=async()=>{await signOut(auth);};
+upload.onclick=async()=>{try{const user=auth.currentUser;if(!user)throw new Error("Please sign in first.");const token=await user.getIdToken(true);const blob=await (await fetch("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=")).blob();const file=new File([blob],"r2-test-"+Date.now()+".png",{type:"image/png"});const form=new FormData();form.append("file",file);form.append("section","test");const response=await fetch("https://notre-dame-media-api.notredamedusecours5.workers.dev/upload",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});const body=await response.json().catch(()=>({raw:"Non-JSON response"}));say({httpStatus:response.status,response:body});}catch(e){say({error:e.message});}};
+</script>
+</body></html>
