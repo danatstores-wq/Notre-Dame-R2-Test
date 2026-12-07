@@ -34,7 +34,9 @@ const firebaseConfig={apiKey:"__FIREBASE_API_KEY__",authDomain:"notre-dame-du-se
 const app=initializeApp(firebaseConfig);
 const auth=getAuth(app);
 const status=document.getElementById("status");
-const upload=document.getElementById("upload");\nconst mediaFile=document.getElementById("mediaFile");\nconst preview=document.getElementById("preview");
+const upload=document.getElementById("upload");
+const mediaFile=document.getElementById("mediaFile");
+const preview=document.getElementById("preview");
 const say=(v)=>status.textContent=typeof v==="string"?v:JSON.stringify(v,null,2);
 onAuthStateChanged(auth,user=>{upload.disabled=!user;say(user?{signedIn:true,email:user.email,emailVerified:user.emailVerified,uid:user.uid,uploadEnabled:true}:{signedIn:false,message:"Sign in as the verified parish priest."});});
 document.getElementById("login").onclick=async()=>{try{await signInWithEmailAndPassword(auth,document.getElementById("email").value,document.getElementById("password").value);}catch(e){say({error:e.code||e.message});}};
