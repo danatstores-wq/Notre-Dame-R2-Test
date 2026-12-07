@@ -2,6 +2,7 @@ name: Deploy isolated Notre-Dame R2 church preview
 # Refresh the preview from the latest migration/cloudflare-r2-media branch on each deployment.
 # Triggered after each verified migration update.
 # Includes the audited notification-inbox limitation clarification.
+# Includes advisory R2 content-date metadata; no automated media deletion.
 on:
   push:
     branches: [main]
